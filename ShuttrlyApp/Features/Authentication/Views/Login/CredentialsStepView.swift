@@ -23,107 +23,113 @@ struct CredentialsStepView: View {
     
     // MARK: - Body
     var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            VStack(spacing: 24) {
-                // Logo
-                Image("logoShuttrlyFit")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 200)
-                
-                // Title and subtitle
-                VStack(spacing: 8) {
-                    Text("Sign in to your account")
-                        .font(.system(size: 24, weight: .bold, design: .serif))
-                        .foregroundColor(Color("textDefaultColor"))
-                        .multilineTextAlignment(.center)
-                    
-                    Text("Enter your credentials to continue")
-                        .font(.system(size: 16))
-                        .foregroundColor(Color("textDefaultColor").opacity(0.8))
-                        .multilineTextAlignment(.center)
-                }
-            }
-            .padding(.horizontal, 32)
-            .padding(.bottom, 32)
-            .padding(.top, 60)
-            
-            // Form content
-            VStack(spacing: 32) {
-                // Form fields
+        ZStack(alignment: .top) {
+            // Main content
+            VStack(spacing: 0) {
+                // Header
                 VStack(spacing: 24) {
-                    // Email/Username field
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Email or Username")
-                            .font(.system(size: 16, weight: .medium))
+                    // Logo
+                    Image("logoShuttrlyFit")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 200)
+                    
+                    // Title and subtitle
+                    VStack(spacing: 8) {
+                        Text("Sign in to your account")
+                            .font(.system(size: 24, weight: .bold, design: .serif))
                             .foregroundColor(Color("textDefaultColor"))
+                            .multilineTextAlignment(.center)
                         
-                        TextField("Enter your email or username", text: $identifier)
-                            .textFieldStyle(ShuttrlyTextFieldStyle())
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                            .frame(height: 44)
-                            .frame(maxWidth: .infinity)
+                        Text("Enter your credentials to continue")
+                            .font(.system(size: 16))
+                            .foregroundColor(Color("textDefaultColor").opacity(0.8))
+                            .multilineTextAlignment(.center)
+                    }
+                }
+                .padding(.horizontal, 32)
+                .padding(.bottom, 32)
+                .padding(.top, 60)
+                
+                // Form content
+                VStack(spacing: 32) {
+                    // Form fields
+                    VStack(spacing: 24) {
+                        // Email/Username field
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Email or Username")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundColor(Color("textDefaultColor"))
+                            
+                            TextField("Enter your email or username", text: $identifier)
+                                .textFieldStyle(ShuttrlyTextFieldStyle())
+                                .autocapitalization(.none)
+                                .disableAutocorrection(true)
+                                .frame(height: 44)
+                                .frame(maxWidth: .infinity)
+                        }
+                        
+                        // Password field
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Password")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundColor(Color("textDefaultColor"))
+                            
+                            SecureField("Enter your password", text: $password)
+                                .textFieldStyle(ShuttrlyTextFieldStyle())
+                        }
+                        
+                        // Remember device toggle
+                        ToggleField.checkboxWithIcon(
+                            title: "Remember this device",
+                            icon: "lock.shield",
+                            isOn: $rememberDevice
+                        )
                     }
                     
-                    // Password field
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Password")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundColor(Color("textDefaultColor"))
-                        
-                        SecureField("Enter your password", text: $password)
-                            .textFieldStyle(ShuttrlyTextFieldStyle())
-                    }
+                    // Login button
+                    CustomButton.primary(
+                        title: "Sign In",
+                        action: onSubmit,
+                        isEnabled: !identifier.isEmpty && !password.isEmpty,
+                        isLoading: isLoading
+                    )
                     
-                    // Remember device toggle
-                    ToggleField.checkboxWithIcon(
-                        title: "Remember this device",
-                        icon: "lock.shield",
-                        isOn: $rememberDevice
-                    )
+                    // Forgot password link
+                    Button("Forgot password?") {
+                        // TODO: Navigate to forgot password
+                    }
+                    .font(.system(size: 14))
+                    .foregroundColor(Color("primaryDefaultColor"))
+                    .padding(.top, 16)
+                    
+                    // Create account link
+                    Button("Don't have an account? Create one") {
+                        onSwitchToRegistration()
+                    }
+                    .font(.system(size: 14))
+                    .foregroundColor(Color("accentDefaultColor"))
+                    .padding(.top, 8)
+                    
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 32)
                 
-                // Login button
-                CustomButton.primary(
-                    title: "Sign In",
-                    action: onSubmit,
-                    isEnabled: !identifier.isEmpty && !password.isEmpty,
-                    isLoading: isLoading
-                )
-                
-                // Error message
-                if let errorMessage = errorMessage {
-                    SimpleErrorView(
-                        message: errorMessage,
-                        onDismiss: { /* Clear error */ }
-                    )
-                    .padding(.horizontal, 24)
-                }
-                
-                // Forgot password link
-                Button("Forgot password?") {
-                    // TODO: Navigate to forgot password
-                }
-                .font(.system(size: 14))
-                .foregroundColor(Color("primaryDefaultColor"))
-                .padding(.top, 16)
-                
-                // Create account link
-                Button("Don't have an account? Create one") {
-                    onSwitchToRegistration()
-                }
-                .font(.system(size: 14))
-                .foregroundColor(Color("accentDefaultColor"))
-                .padding(.top, 8)
-                
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 32)
+            .appBackground()
+            .navigationBarHidden(true)
+            
+            // Error notification at the top (positioned absolutely)
+            if let errorMessage = errorMessage {
+                AnimatedErrorNotification(
+                    message: errorMessage,
+                    errorType: .login,
+                    onDismiss: { /* Clear error */ }
+                )
+                .padding(.horizontal, 24)
+                .padding(.top, 20) // Reduced from 60 - closer to top
+            }
         }
-        .appBackground()
-        .navigationBarHidden(true)
     }
 }
 
@@ -146,7 +152,7 @@ struct ShuttrlyTextFieldStyle: TextFieldStyle {
 }
 
 // MARK: - Preview
-#Preview {
+#Preview("Login Form - Normal") {
     CredentialsStepView(
         identifier: .constant(""),
         password: .constant(""),
@@ -156,4 +162,18 @@ struct ShuttrlyTextFieldStyle: TextFieldStyle {
         errorMessage: nil,
         onSwitchToRegistration: {}
     )
+    .background(Color("BackgroundColor"))
+}
+
+#Preview("Login Form - With Error") {
+    CredentialsStepView(
+        identifier: .constant("test@example.com"),
+        password: .constant("password123"),
+        rememberDevice: .constant(true),
+        onSubmit: {},
+        isLoading: false,
+        errorMessage: "No account found with this email/username. Please check your input or create a new account.",
+        onSwitchToRegistration: {}
+    )
+    .background(Color("BackgroundColor"))
 }

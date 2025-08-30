@@ -72,41 +72,54 @@ class NetworkManager: ObservableObject {
                 print("🌐 HTTP Response: \(httpResponse.statusCode)")
                 print("📊 Response size: \(data.count) bytes")
                 
-                switch httpResponse.statusCode {
-                case 200...299:
-                    // Print raw response for debugging
-                    if let responseString = String(data: data, encoding: .utf8) {
-                        print("📥 Raw response: \(responseString)")
-                    }
-                    return data
-                case 400:
-                    // Parse structured error response from API
+                // For error status codes, always try to parse structured error response first
+                if httpResponse.statusCode >= 400 {
                     if let responseString = String(data: data, encoding: .utf8) {
                         print("📥 Error response: \(responseString)")
-                        // Try to parse structured error
+                        
+                        // Try to parse structured error from Django API
                         if let errorData = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                            throw NetworkError.apiError(errorData)
+                            print("✅ Successfully parsed JSON response")
+                            
+                            // Check if this is a structured Django API error
+                            if let success = errorData["success"] as? Bool, !success {
+                                if let error = errorData["error"] as? [String: Any] {
+                                    print("✅ Found structured Django API error, throwing apiError")
+                                    print("   Error code: \(error["code"] ?? "unknown")")
+                                    print("   Error message: \(error["message"] ?? "unknown")")
+                                    throw NetworkError.apiError(errorData)
+                                }
+                            }
                         }
                     }
-                    throw NetworkError.httpError(httpResponse.statusCode)
-                case 401:
-                    // Don't throw unauthorized error for session refresh endpoint
-                    // This allows the app to continue working even if refresh fails
-                    if endpoint.contains("refresh-session") {
-                        return data
+                    
+                    // If no structured error found, throw appropriate HTTP error
+                    // But handle special cases first
+                    switch httpResponse.statusCode {
+                    case 401:
+                        // Don't throw unauthorized error for session refresh endpoint
+                        if endpoint.contains("refresh-session") {
+                            return data
+                        }
+                        throw NetworkError.unauthorized
+                    case 403:
+                        throw NetworkError.forbidden
+                    case 404:
+                        throw NetworkError.notFound
+                    case 422:
+                        throw NetworkError.validationError
+                    case 500...599:
+                        throw NetworkError.serverError
+                    default:
+                        throw NetworkError.httpError(httpResponse.statusCode)
                     }
-                    throw NetworkError.unauthorized
-                case 403:
-                    throw NetworkError.forbidden
-                case 404:
-                    throw NetworkError.notFound
-                case 422:
-                    throw NetworkError.validationError
-                case 500...599:
-                    throw NetworkError.serverError
-                default:
-                    throw NetworkError.httpError(httpResponse.statusCode)
                 }
+                
+                // For success status codes, return data for decoding
+                if let responseString = String(data: data, encoding: .utf8) {
+                    print("📥 Success response: \(responseString)")
+                }
+                return data
             }
             throw NetworkError.invalidResponse
         }
@@ -165,36 +178,54 @@ class NetworkManager: ObservableObject {
                 print("🌐 HTTP Response: \(httpResponse.statusCode)")
                 print("📊 Response size: \(data.count) bytes")
                 
-                switch httpResponse.statusCode {
-                case 200...299:
-                    // Print raw response for debugging
-                    if let responseString = String(data: data, encoding: .utf8) {
-                        print("📥 Raw response: \(responseString)")
-                    }
-                    return data
-                case 400:
-                    // Parse structured error response from API
+                // For error status codes, always try to parse structured error response first
+                if httpResponse.statusCode >= 400 {
                     if let responseString = String(data: data, encoding: .utf8) {
                         print("📥 Error response: \(responseString)")
-                        // Try to parse structured error
+                        
+                        // Try to parse structured error from Django API
                         if let errorData = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                            throw NetworkError.apiError(errorData)
+                            print("✅ Successfully parsed JSON response")
+                            
+                            // Check if this is a structured Django API error
+                            if let success = errorData["success"] as? Bool, !success {
+                                if let error = errorData["error"] as? [String: Any] {
+                                    print("✅ Found structured Django API error, throwing apiError")
+                                    print("   Error code: \(error["code"] ?? "unknown")")
+                                    print("   Error message: \(error["message"] ?? "unknown")")
+                                    throw NetworkError.apiError(errorData)
+                                }
+                            }
                         }
                     }
-                    throw NetworkError.httpError(httpResponse.statusCode)
-                case 401:
-                    throw NetworkError.unauthorized
-                case 403:
-                    throw NetworkError.forbidden
-                case 404:
-                    throw NetworkError.notFound
-                case 422:
-                    throw NetworkError.validationError
-                case 500...599:
-                    throw NetworkError.serverError
-                default:
-                    throw NetworkError.httpError(httpResponse.statusCode)
+                    
+                    // If no structured error found, throw appropriate HTTP error
+                    // But handle special cases first
+                    switch httpResponse.statusCode {
+                    case 401:
+                        // Don't throw unauthorized error for session refresh endpoint
+                        if endpoint.contains("refresh-session") {
+                            return data
+                        }
+                        throw NetworkError.unauthorized
+                    case 403:
+                        throw NetworkError.forbidden
+                    case 404:
+                        throw NetworkError.notFound
+                    case 422:
+                        throw NetworkError.validationError
+                    case 500...599:
+                        throw NetworkError.serverError
+                    default:
+                        throw NetworkError.httpError(httpResponse.statusCode)
+                    }
                 }
+                
+                // For success status codes, return data for decoding
+                if let responseString = String(data: data, encoding: .utf8) {
+                    print("📥 Success response: \(responseString)")
+                }
+                return data
             }
             throw NetworkError.invalidResponse
         }
@@ -234,23 +265,39 @@ class NetworkManager: ObservableObject {
                 print("🌐 HTTP Response: \(httpResponse.statusCode)")
                 print("📊 Response size: \(data.count) bytes")
                 
-                switch httpResponse.statusCode {
-                case 200...299:
-                    return data
-                case 401:
-                    // For custom requests, we don't have endpoint info, so always throw unauthorized
-                    throw NetworkError.unauthorized
-                case 403:
-                    throw NetworkError.forbidden
-                case 404:
-                    throw NetworkError.notFound
-                case 422:
-                    throw NetworkError.validationError
-                case 500...599:
-                    throw NetworkError.serverError
-                default:
-                    throw NetworkError.httpError(httpResponse.statusCode)
+                // For error status codes, try to parse structured error response
+                if httpResponse.statusCode >= 400 {
+                    if let responseString = String(data: data, encoding: .utf8) {
+                        print("📥 Error response: \(responseString)")
+                        
+                        // Try to parse structured error from Django API
+                        if let errorData = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                            if let success = errorData["success"] as? Bool, !success {
+                                if let error = errorData["error"] as? [String: Any] {
+                                    print("✅ Found structured Django API error, throwing apiError")
+                                    throw NetworkError.apiError(errorData)
+                                }
+                            }
+                        }
+                    }
+                    
+                    // If no structured error found, throw appropriate HTTP error
+                    switch httpResponse.statusCode {
+                    case 401:
+                        throw NetworkError.unauthorized
+                    case 403:
+                        throw NetworkError.forbidden
+                    case 404:
+                        throw NetworkError.notFound
+                    case 422:
+                        throw NetworkError.validationError
+                    case 500...599:
+                        throw NetworkError.serverError
+                    default:
+                        throw NetworkError.httpError(httpResponse.statusCode)
+                    }
                 }
+                return data
             }
             throw NetworkError.invalidResponse
         }

@@ -7,15 +7,24 @@
 
 import SwiftUI
 
-// MARK: - Main Content View
-// Manages navigation between authentication and main app features
+// MARK: - Content View
+// Navigation view for switching between authentication and main app features
+// Note: This is no longer the main entry point, but kept for navigation purposes
 
 struct ContentView: View {
     
     // MARK: - Properties
     
     @StateObject private var authService = AuthService()
-    @StateObject private var registrationService = RegistrationService()
+    @StateObject private var registrationService: RegistrationService
+    
+    // MARK: - Initialization
+    
+    init() {
+        let auth = AuthService()
+        self._authService = StateObject(wrappedValue: auth)
+        self._registrationService = StateObject(wrappedValue: RegistrationService(authService: auth))
+    }
     
     // MARK: - Body
     
@@ -25,16 +34,6 @@ struct ContentView: View {
                 // User is authenticated, show main app
                 MainAppView()
                     .environmentObject(authService)
-            } else if registrationService.shouldRedirectToProfile {
-                // Registration completed, redirect to profile
-                ProfileView()
-                    .environmentObject(authService)
-                    .onAppear {
-                        // Reset registration service after redirecting
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                            registrationService.resetRegistration()
-                        }
-                    }
             } else {
                 // User is not authenticated, show authentication
                 AuthenticationView()
@@ -146,12 +145,13 @@ struct AuthenticationView: View {
 struct MainAppView: View {
     
     @EnvironmentObject var authService: AuthService
-    @State private var selectedTab = 0
+    @State private var selectedTab = 0 // Profile tab is selected by default
     
     var body: some View {
         TabView(selection: $selectedTab) {
             // Profile Tab
             ProfileView()
+                .environmentObject(authService)
                 .tabItem {
                     Image(systemName: "person.circle")
                     Text("Profile")
@@ -216,6 +216,10 @@ struct MainAppView: View {
             .tag(3)
         }
         .accentColor(Color("primaryDefaultColor"))
+        .onAppear {
+            // Ensure Profile tab is selected when MainAppView appears
+            selectedTab = 0
+        }
     }
 }
 

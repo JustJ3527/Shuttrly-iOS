@@ -95,6 +95,20 @@ struct AuthError: Codable, Identifiable, Error {
         return AuthError(code: code, message: customMessage, details: details)
     }
     
+    /// Create error from UserFriendlyError (new error handling system)
+    static func fromUserFriendlyError(_ userFriendlyError: UserFriendlyError?) -> AuthError {
+        guard let error = userFriendlyError else {
+            return AuthError.serverError()
+        }
+        
+        // Convert UserFriendlyError to AuthError
+        return AuthError(
+            code: error.originalErrorCode ?? "UNKNOWN",
+            message: error.message,
+            type: error.type.rawValue
+        )
+    }
+    
     // MARK: - Error Factory Methods
     
     /// Create login-related errors
@@ -309,56 +323,4 @@ struct AnyCodable: Codable {
     }
 }
 
-// MARK: - Extensions
 
-extension AuthErrorConstants.ErrorMessages {
-    /// Get error message for a specific error code
-    static func message(for code: String) -> String {
-        switch code {
-        case AuthErrorConstants.ErrorCodes.invalidCredentials:
-            return invalidCredentials
-        case AuthErrorConstants.ErrorCodes.userNotFound:
-            return userNotFound
-        case AuthErrorConstants.ErrorCodes.accountLocked:
-            return accountLocked
-        case AuthErrorConstants.ErrorCodes.emailNotVerified:
-            return emailNotVerified
-        case AuthErrorConstants.ErrorCodes.tooManyAttempts:
-            return tooManyAttempts
-        case AuthErrorConstants.ErrorCodes.emailAlreadyExists:
-            return emailAlreadyExists
-        case AuthErrorConstants.ErrorCodes.usernameAlreadyTaken:
-            return usernameAlreadyTaken
-        case AuthErrorConstants.ErrorCodes.invalidUsernameFormat:
-            return invalidUsernameFormat
-        case AuthErrorConstants.ErrorCodes.invalidPasswordFormat:
-            return invalidPasswordFormat
-        case AuthErrorConstants.ErrorCodes.passwordsDontMatch:
-            return passwordsDontMatch
-        case AuthErrorConstants.ErrorCodes.ageRestriction:
-            return ageRestriction
-        case AuthErrorConstants.ErrorCodes.verificationCodeExpired:
-            return verificationCodeExpired
-        case AuthErrorConstants.ErrorCodes.invalidVerificationCode:
-            return invalidVerificationCode
-        case AuthErrorConstants.ErrorCodes.twofaRequired:
-            return twofaRequired
-        case AuthErrorConstants.ErrorCodes.invalid2FACode:
-            return invalid2FACode
-        case AuthErrorConstants.ErrorCodes.twofaCodeExpired:
-            return twofaCodeExpired
-        case AuthErrorConstants.ErrorCodes.twofaMethodNotAvailable:
-            return twofaMethodNotAvailable
-        case AuthErrorConstants.ErrorCodes.validationError:
-            return validationError
-        case AuthErrorConstants.ErrorCodes.serverError:
-            return serverError
-        case AuthErrorConstants.ErrorCodes.networkError:
-            return networkError
-        case AuthErrorConstants.ErrorCodes.sessionExpired:
-            return sessionExpired
-        default:
-            return "An unexpected error occurred. Please try again."
-        }
-    }
-}

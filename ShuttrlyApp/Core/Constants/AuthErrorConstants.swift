@@ -51,17 +51,17 @@ struct AuthErrorConstants {
     
     struct ErrorMessages {
         // Login messages
-        static let invalidCredentials = "Invalid email/username or password. Please check your credentials and try again."
-        static let userNotFound = "No account found with this email/username. Please check your input or create a new account."
+        static let invalidCredentials = "Incorrect email/username or password."
+        static let userNotFound = "No account found with this email/username."
         static let accountLocked = "Your account has been temporarily locked due to too many failed login attempts. Please try again later."
         static let emailNotVerified = "Please verify your email address before logging in. Check your inbox for a verification link."
         static let tooManyAttempts = "Too many failed login attempts. Please wait a few minutes before trying again."
         
         // Registration messages
-        static let emailAlreadyExists = "An account with this email address already exists. Please use a different email or try logging in."
+        static let emailAlreadyExists = "An account with this email address already exists."
         static let usernameAlreadyTaken = "This username is already taken. Please choose a different username."
         static let invalidUsernameFormat = "Username must be 3-30 characters long and can only contain letters, numbers, and underscores."
-        static let invalidPasswordFormat = "Password must be at least 8 characters long and contain a mix of letters, numbers, and symbols."
+        static let invalidPasswordFormat = "Password must be at least 10 characters long and contain a mix of letters, numbers, and symbols."
         static let passwordsDontMatch = "Passwords do not match. Please make sure both passwords are identical."
         static let ageRestriction = "You must be at least 16 years old to create an account."
         static let verificationCodeExpired = "Verification code has expired. Please request a new code."
@@ -78,19 +78,126 @@ struct AuthErrorConstants {
         static let serverError = "An error occurred on our servers. Please try again later."
         static let networkError = "Network connection error. Please check your internet connection and try again."
         static let sessionExpired = "Your session has expired. Please log in again."
+        
+        /// Get error message for a specific error code
+        static func message(for errorCode: String) -> String {
+            switch errorCode {
+            case ErrorCodes.invalidCredentials:
+                return invalidCredentials
+            case ErrorCodes.userNotFound:
+                return userNotFound
+            case ErrorCodes.accountLocked:
+                return accountLocked
+            case ErrorCodes.emailNotVerified:
+                return emailNotVerified
+            case ErrorCodes.tooManyAttempts:
+                return tooManyAttempts
+            case ErrorCodes.emailAlreadyExists:
+                return emailAlreadyExists
+            case ErrorCodes.usernameAlreadyTaken:
+                return usernameAlreadyTaken
+            case ErrorCodes.invalidUsernameFormat:
+                return invalidUsernameFormat
+            case ErrorCodes.invalidPasswordFormat:
+                return invalidPasswordFormat
+            case ErrorCodes.passwordsDontMatch:
+                return passwordsDontMatch
+            case ErrorCodes.ageRestriction:
+                return ageRestriction
+            case ErrorCodes.verificationCodeExpired:
+                return verificationCodeExpired
+            case ErrorCodes.invalidVerificationCode:
+                return invalidVerificationCode
+            case ErrorCodes.twofaRequired:
+                return twofaRequired
+            case ErrorCodes.invalid2FACode:
+                return invalid2FACode
+            case ErrorCodes.twofaCodeExpired:
+                return twofaCodeExpired
+            case ErrorCodes.twofaMethodNotAvailable:
+                return twofaMethodNotAvailable
+            case ErrorCodes.validationError:
+                return validationError
+            case ErrorCodes.serverError:
+                return serverError
+            case ErrorCodes.networkError:
+                return networkError
+            case ErrorCodes.sessionExpired:
+                return sessionExpired
+            default:
+                return "An unexpected error occurred. Please try again."
+            }
+        }
+    }
+    
+    // MARK: - Django Code Mapping
+    
+    /// Map Django error codes to Swift error codes
+    static func swiftCode(for djangoCode: String) -> String {
+        switch djangoCode {
+        case "AUTH_001": return ErrorCodes.invalidCredentials
+        case "AUTH_002": return ErrorCodes.userNotFound
+        case "AUTH_003": return ErrorCodes.accountLocked
+        case "AUTH_004": return ErrorCodes.emailNotVerified
+        case "AUTH_005": return ErrorCodes.tooManyAttempts
+        case "AUTH_101": return ErrorCodes.emailAlreadyExists
+        case "AUTH_102": return ErrorCodes.usernameAlreadyTaken
+        case "AUTH_103": return ErrorCodes.invalidUsernameFormat
+        case "AUTH_104": return ErrorCodes.invalidPasswordFormat
+        case "AUTH_105": return ErrorCodes.passwordsDontMatch
+        case "AUTH_106": return ErrorCodes.ageRestriction
+        case "AUTH_107": return ErrorCodes.verificationCodeExpired
+        case "AUTH_108": return ErrorCodes.invalidVerificationCode
+        case "AUTH_201": return ErrorCodes.twofaRequired
+        case "AUTH_202": return ErrorCodes.invalid2FACode
+        case "AUTH_203": return ErrorCodes.twofaCodeExpired
+        case "AUTH_204": return ErrorCodes.twofaMethodNotAvailable
+        case "AUTH_301": return ErrorCodes.validationError
+        case "AUTH_302": return ErrorCodes.serverError
+        case "AUTH_303": return ErrorCodes.networkError
+        case "AUTH_304": return ErrorCodes.sessionExpired
+        default: return djangoCode
+        }
+    }
+    
+    /// Get complete error information including message, type, severity, and retry logic
+    static func errorInfo(for errorCode: String) -> (message: String, type: ErrorType, severity: ErrorSeverity, shouldRetry: Bool) {
+        let message = ErrorMessages.message(for: errorCode)
+        let type = ErrorType(from: errorCode)
+        let severity = ErrorSeverity(from: type)
+        
+        // Determine retry logic based on error code
+        let shouldRetry: Bool
+        switch errorCode {
+        case ErrorCodes.invalidCredentials, ErrorCodes.invalidUsernameFormat, ErrorCodes.invalidPasswordFormat,
+             ErrorCodes.passwordsDontMatch, ErrorCodes.verificationCodeExpired, ErrorCodes.invalidVerificationCode,
+             ErrorCodes.invalid2FACode, ErrorCodes.twofaCodeExpired, ErrorCodes.validationError:
+            shouldRetry = true
+        case ErrorCodes.userNotFound, ErrorCodes.emailNotVerified, ErrorCodes.emailAlreadyExists,
+             ErrorCodes.usernameAlreadyTaken, ErrorCodes.ageRestriction, ErrorCodes.twofaRequired,
+             ErrorCodes.twofaMethodNotAvailable, ErrorCodes.sessionExpired:
+            shouldRetry = false
+        case ErrorCodes.accountLocked, ErrorCodes.tooManyAttempts, ErrorCodes.serverError,
+             ErrorCodes.networkError:
+            shouldRetry = true // Retry after some time
+        default:
+            shouldRetry = true
+        }
+        
+        return (message, type, severity, shouldRetry)
     }
     
     // MARK: - Error Types
     // Categorization of errors for UI handling
     
-    enum ErrorType {
-        case login
-        case registration
-        case twoFA
-        case validation
-        case network
-        case server
-        case session
+    enum ErrorType: String {
+        case login = "login"
+        case registration = "registration"
+        case twoFA = "twoFA"
+        case validation = "validation"
+        case network = "network"
+        case server = "server"
+        case session = "session"
         
         init(from errorCode: String) {
             switch errorCode {

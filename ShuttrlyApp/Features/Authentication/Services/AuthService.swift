@@ -27,8 +27,9 @@ class AuthService: ObservableObject {
     @Published var available2FAMethods: [String] = []
     @Published var chosen2FAMethod: String?
     
-    // Network manager instance
+    // Network manager and error handler instances
     private let networkManager = NetworkManager.shared
+    private let errorHandler = ErrorHandler.shared
     
     // Cancellables for Combine subscriptions
     private var cancellables: Set<AnyCancellable> = []
@@ -78,7 +79,8 @@ class AuthService: ObservableObject {
                         case .apiError(let errorData):
                             // Parse structured API error
                             print("🔍 Parsing API error data: \(errorData)")
-                            self?.authError = self?.createAuthError(from: errorData) ?? AuthError.serverError()
+                            let userFriendlyError = self?.errorHandler.handleNetworkError(.apiError(errorData))
+                            self?.authError = AuthError.fromUserFriendlyError(userFriendlyError)
                         default:
                             self?.authError = AuthError.networkError()
                         }
@@ -119,7 +121,8 @@ class AuthService: ObservableObject {
                         switch networkError {
                         case .apiError(let errorData):
                             // Parse structured API error
-                            self?.authError = self?.createAuthError(from: errorData) ?? AuthError.serverError()
+                            let userFriendlyError = self?.errorHandler.handleNetworkError(.apiError(errorData))
+                            self?.authError = AuthError.fromUserFriendlyError(userFriendlyError)
                         default:
                             self?.authError = AuthError.networkError()
                         }
@@ -159,7 +162,8 @@ class AuthService: ObservableObject {
                         switch networkError {
                         case .apiError(let errorData):
                             // Parse structured API error
-                            self?.authError = self?.createAuthError(from: errorData) ?? AuthError.serverError()
+                            let userFriendlyError = self?.errorHandler.handleNetworkError(.apiError(errorData))
+                            self?.authError = AuthError.fromUserFriendlyError(userFriendlyError)
                         default:
                             self?.authError = AuthError.networkError()
                         }
@@ -245,40 +249,62 @@ class AuthService: ObservableObject {
     /// Helper function to create AuthError from API response
     private func createAuthError(from response: Any) -> AuthError {
         print("🔍 createAuthError called with: \(response)")
+        print("🔍 Response type: \(type(of: response))")
         
         // Parse API error response to create appropriate AuthError
-        if let responseDict = response as? [String: Any],
-           let errorDict = responseDict["error"] as? [String: Any],
-           let errorCode = errorDict["code"] as? String,
-           let errorMessage = errorDict["message"] as? String {
+        if let responseDict = response as? [String: Any] {
+            print("🔍 Response is a dictionary: \(responseDict)")
+            print("🔍 Response keys: \(responseDict.keys)")
             
-            print("✅ Parsed structured error - Code: \(errorCode), Message: \(errorMessage)")
-            // Create AuthError based on the error code from API
-            let authError = AuthError.fromCode(errorCode, customMessage: errorMessage)
-            print("✅ Created AuthError: \(authError.message)")
-            return authError
-        } else if let message = (response as? [String: Any])?["message"] as? String {
-            print("⚠️ Using fallback parsing for message: \(message)")
-            // Fallback: try to infer error type from message content
-            let lowercasedMessage = message.lowercased()
-            
-            if lowercasedMessage.contains("credentials") || lowercasedMessage.contains("password") {
-                return AuthError.invalidCredentials()
-            } else if lowercasedMessage.contains("not found") || lowercasedMessage.contains("doesn't exist") {
-                return AuthError.userNotFound(identifier: "unknown")
-            } else if lowercasedMessage.contains("locked") || lowercasedMessage.contains("blocked") {
-                return AuthError.accountLocked()
-            } else if lowercasedMessage.contains("verified") || lowercasedMessage.contains("verification") {
-                return AuthError.emailNotVerified(email: "unknown")
-            } else if lowercasedMessage.contains("too many") || lowercasedMessage.contains("attempts") {
-                return AuthError.tooManyAttempts()
+            if let errorDict = responseDict["error"] as? [String: Any] {
+                print("🔍 Found error dictionary: \(errorDict)")
+                print("🔍 Error keys: \(errorDict.keys)")
+                
+                if let errorCode = errorDict["code"] as? String,
+                   let errorMessage = errorDict["message"] as? String {
+                    
+                    print("✅ Parsed structured error - Code: \(errorCode), Message: \(errorMessage)")
+                    // Create AuthError based on the error code from API
+                    let authError = AuthError.fromCode(errorCode, customMessage: errorMessage)
+                    print("✅ Created AuthError: \(authError.message)")
+                    return authError
+                } else {
+                    print("❌ Missing error code or message in error dictionary")
+                    print("❌ errorCode type: \(type(of: errorDict["code"]))")
+                    print("❌ errorMessage type: \(type(of: errorDict["message"]))")
+                }
             } else {
-                return AuthError.serverError()
+                print("❌ No 'error' key found in response")
+            }
+            
+            // Try fallback parsing
+            if let message = responseDict["message"] as? String {
+                print("⚠️ Using fallback parsing for message: \(message)")
+                // Fallback: try to infer error type from message content
+                let lowercasedMessage = message.lowercased()
+                
+                if lowercasedMessage.contains("credentials") || lowercasedMessage.contains("password") {
+                    return AuthError.invalidCredentials()
+                } else if lowercasedMessage.contains("not found") || lowercasedMessage.contains("doesn't exist") {
+                    return AuthError.userNotFound(identifier: "unknown")
+                } else if lowercasedMessage.contains("locked") || lowercasedMessage.contains("blocked") {
+                    return AuthError.accountLocked()
+                } else if lowercasedMessage.contains("verified") || lowercasedMessage.contains("verification") {
+                    return AuthError.emailNotVerified(email: "unknown")
+                } else if lowercasedMessage.contains("too many") || lowercasedMessage.contains("attempts") {
+                    return AuthError.tooManyAttempts()
+                } else {
+                    return AuthError.serverError()
+                }
+            } else {
+                print("❌ No 'message' key found in response")
             }
         } else {
-            print("❌ Could not parse error response, using server error fallback")
-            return AuthError.serverError()
+            print("❌ Response is not a dictionary")
         }
+        
+        print("❌ Could not parse error response, using server error fallback")
+        return AuthError.serverError()
     }
     
     private func handleDjangoLoginResponse(_ response: LoginStep1Response) {
@@ -490,10 +516,11 @@ class AuthService: ObservableObject {
             // Only logout manually will invalidate the session
             isAuthenticated = true
             
-            // Refresh session to keep it active
-            refreshSession()
+            // Only try to refresh if we think we have network connectivity
+            // For now, we'll skip the initial refresh to avoid errors when offline
+            // refreshSession()
             
-            // Start session refresh timer
+            // Start session refresh timer (will handle offline detection)
             startSessionRefreshTimer()
         }
     }
@@ -508,9 +535,23 @@ class AuthService: ObservableObject {
         )
         .receive(on: DispatchQueue.main)
         .sink(
-            receiveCompletion: { completion in
+            receiveCompletion: { [weak self] completion in
                 if case .failure(let error) = completion {
                     print("⚠️ Session refresh failed: \(error)")
+                    
+                    // Check if this is a connectivity error
+                    if let urlError = error as? URLError {
+                        switch urlError.code {
+                        case .cannotConnectToHost, .networkConnectionLost, .notConnectedToInternet:
+                            print("📱 Network connectivity error detected during session refresh - stopping timer")
+                            // Stop the timer when we can't connect to avoid repeated failures
+                            self?.stopSessionRefreshTimer()
+                            return
+                        default:
+                            break
+                        }
+                    }
+                    
                     // Don't logout user if refresh fails - session remains valid
                 }
             },
@@ -539,6 +580,12 @@ class AuthService: ObservableObject {
         sessionRefreshTimer?.invalidate()
         sessionRefreshTimer = nil
         print("⏰ Session refresh timer stopped")
+    }
+    
+    /// Restart session refresh timer (useful when connectivity returns)
+    func restartSessionRefreshTimer() {
+        print("📱 Restarting session refresh timer - connectivity restored")
+        startSessionRefreshTimer()
     }
     
     // MARK: - Token Storage

@@ -28,6 +28,11 @@ class ProfileViewModel: ObservableObject {
     @Published var isEditing: Bool = false
     @Published var hasUnsavedChanges: Bool = false
     
+    // Cache and offline state
+    @Published var isOfflineMode: Bool = false
+    @Published var cachedProfile: CachedUserProfile?
+    @Published var connectionError: String? = nil
+    
     // Form data for editing
     @Published var editFirstName: String = ""
     @Published var editLastName: String = ""
@@ -77,6 +82,9 @@ class ProfileViewModel: ObservableObject {
             // Mode normal : configurer les bindings et charger depuis l'API
             setupBindings()
         }
+        
+        // Setup cache bindings
+        setupCacheBindings()
     }
     
     // MARK: - Public Methods
@@ -85,7 +93,55 @@ class ProfileViewModel: ObservableObject {
     func loadProfile() {
         // Ne pas charger si on est en mode preview
         guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
+        
+        // First try to load from cache for immediate display
+        if let cached = profileService.cachedProfile {
+            print("📱 ProfileViewModel: Cache found in profileService")
+            print("   - Cached username: \(cached.username)")
+            print("   - Cached display name: \(cached.displayName)")
+            print("   - Current isLoading: \(self.isLoading)")
+            print("   - Current errorMessage: \(self.errorMessage ?? "nil")")
+            
+            self.cachedProfile = cached
+            self.isOfflineMode = true
+            self.isLoading = false
+            self.errorMessage = nil
+            
+            print("📱 ProfileViewModel: After cache setup:")
+            print("   - isOfflineMode: \(self.isOfflineMode)")
+            print("   - isLoading: \(self.isLoading)")
+            print("   - errorMessage: \(self.errorMessage ?? "nil")")
+            print("   - cachedProfile: \(self.cachedProfile?.username ?? "nil")")
+            
+            // Call fetchProfile to trigger background refresh even when cache is available
+            // This ensures the profile is updated in the background
+            profileService.fetchProfile()
+            return
+        }
+        
+        // Only call fetchProfile if no cache is available
         profileService.fetchProfile()
+    }
+    
+    /// Load profile from cache only (for offline access)
+    func loadFromCacheOnly() {
+        profileService.loadFromCacheOnly()
+    }
+    
+    /// Force refresh profile (useful for retry button)
+    func forceRefreshProfile() {
+        // Clear any error messages
+        self.errorMessage = nil
+        self.isLoading = true
+        
+        // Force a fresh API call, ignoring cache
+        profileService.forceRefreshProfile()
+    }
+    
+    /// Force download of profile picture
+    func forceDownloadProfilePicture() {
+        print("📱 ProfileViewModel: Force downloading profile picture...")
+        profileService.forceDownloadProfilePicture()
     }
     
     /// Start editing profile
@@ -156,6 +212,52 @@ class ProfileViewModel: ObservableObject {
         successMessage = nil
     }
     
+    // MARK: - Cache Management
+    
+    /// Load profile from cache (for offline access)
+    func loadFromCache() {
+        profileService.loadFromCache()
+    }
+    
+    /// Force offline mode and show cached data
+    func forceOfflineMode() {
+        profileService.forceOfflineMode()
+    }
+    
+    /// Check if we should show offline indicator
+    var shouldShowOfflineIndicator: Bool {
+        return isOfflineMode && cachedProfile != nil
+    }
+    
+    /// Get appropriate error message for offline mode
+    var offlineErrorMessage: String? {
+        if isOfflineMode && cachedProfile == nil {
+            return "No cached profile available"
+        }
+        return nil
+    }
+    
+    /// Clear cache (useful for logout)
+    func clearCache() {
+        profileService.clearCache()
+    }
+    
+    /// Check if we have valid cached data
+    var hasValidCache: Bool {
+        return cachedProfile != nil
+    }
+    
+    /// Get display name from cache or live profile
+    var displayName: String {
+        if let profile = profile {
+            return profile.basicInfo.fullName ?? profile.basicInfo.username
+        } else if let cached = cachedProfile {
+            return cached.displayName
+        } else {
+            return "Unknown User"
+        }
+    }
+    
     // MARK: - Private Methods
     
     private func setupBindings() {
@@ -213,6 +315,21 @@ class ProfileViewModel: ObservableObject {
             .sink { [weak self] _ in
                 self?.stopEditing()
             }
+            .store(in: &cancellables)
+    }
+    
+    /// Setup cache-related bindings
+    private func setupCacheBindings() {
+        profileService.$cachedProfile
+            .assign(to: \.cachedProfile, on: self)
+            .store(in: &cancellables)
+        
+         profileService.$connectionError
+            .assign(to: \.connectionError, on: self)
+            .store(in: &cancellables)
+        
+        profileService.$isOfflineMode
+            .assign(to: \.isOfflineMode, on: self)
             .store(in: &cancellables)
     }
     

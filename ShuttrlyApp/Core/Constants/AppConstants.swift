@@ -44,5 +44,7 @@ struct AppConstants {
         static let accessToken = "accessToken"
         static let refreshToken = "refreshToken"
         static let userProfile = "userProfile"
+        static let cachedUserProfile = "cachedUserProfile"
+        static let lastProfileUpdate = "lastProfileUpdate"
     }
 }

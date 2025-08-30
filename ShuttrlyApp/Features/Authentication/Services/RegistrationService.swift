@@ -26,8 +26,17 @@ class RegistrationService: ObservableObject {
     // Network manager instance
     private let networkManager = NetworkManager.shared
     
+    // Auth service for automatic login after registration
+    private let authService: AuthService
+    
     // Cancellables for Combine subscriptions
     private var cancellables = Set<AnyCancellable>()
+    
+    // MARK: - Initialization
+    
+    init(authService: AuthService = AuthService()) {
+        self.authService = authService
+    }
     
     // MARK: - Registration Methods
     
@@ -302,6 +311,11 @@ class RegistrationService: ObservableObject {
         shouldRedirectToProfile = false
     }
     
+    /// Reset redirect flag (called when user is successfully authenticated)
+    func resetRedirectFlag() {
+        shouldRedirectToProfile = false
+    }
+    
     // MARK: - Private Methods
     
     private func handleStep1Response(_ response: RegisterStep1Response) {
@@ -362,14 +376,29 @@ class RegistrationService: ObservableObject {
             currentStep = .complete
             successMessage = response.message
             
-            // Set flag to redirect to profile view
-            shouldRedirectToProfile = true
-            
             print("✅ Registration successful for user: \(response.user.username)")
-            print("🔄 Redirecting to ProfileView...")
+            print("🔄 Attempting automatic login...")
+            
+            // Attempt automatic login with the newly created credentials
+            performAutoLogin()
         } else {
             errorMessage = response.message
         }
+    }
+    
+    /// Perform automatic login after successful registration
+    private func performAutoLogin() {
+        // Use the email and password from registration data
+        let identifier = registrationData.email
+        let password = registrationData.password1
+        
+        print("🔐 Auto-login attempt with email: \(identifier)")
+        
+        // Perform login using AuthService
+        authService.loginStep1(identifier: identifier, password: password, rememberDevice: false)
+        
+        // Set flag to redirect to profile view
+        shouldRedirectToProfile = true
     }
     
     private func handleResendCodeResponse(_ response: ResendCodeResponse) {

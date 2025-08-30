@@ -15,11 +15,43 @@ struct ProfileView: View {
     // MARK: - Properties
     
     @StateObject private var viewModel = ProfileViewModel()
+    @EnvironmentObject var authService: AuthService
+    @EnvironmentObject var registrationService: RegistrationService
     @Environment(\.colorScheme) var colorScheme
+    
+    // State for navigation
+    @State private var showingAuthentication = false
     
     // MARK: - Body
     
     var body: some View {
+        Group {
+            if authService.isAuthenticated {
+                // User is authenticated, show profile
+                authenticatedProfileView
+            } else if registrationService.shouldRedirectToProfile {
+                // Registration completed, show profile (will be authenticated soon)
+                authenticatedProfileView
+                    .onAppear {
+                        // Reset redirect flag since we're showing profile
+                        registrationService.resetRedirectFlag()
+                    }
+            } else {
+                // User is not authenticated, show authentication
+                AuthenticationView()
+                    .environmentObject(authService)
+                    .environmentObject(registrationService)
+            }
+        }
+        .onAppear {
+            // Check authentication status
+            authService.checkAuthenticationStatus()
+        }
+    }
+    
+    // MARK: - Authenticated Profile View
+    
+    private var authenticatedProfileView: some View {
         ZStack {
             NavigationView {
                 ScrollView {
@@ -29,6 +61,13 @@ struct ProfileView: View {
                             profileStats(profile)
                             profileDetails(profile)
                             trustedDevices(profile)
+                        } else if let cachedProfile = viewModel.cachedProfile {
+                            // Create a temporary ComprehensiveUserProfile from cached data
+                            let tempProfile = createProfileFromCache(cachedProfile)
+                            profileHeader(tempProfile)
+                            profileStats(tempProfile)
+                            profileDetails(tempProfile)
+                            trustedDevices(tempProfile)
                         } else if viewModel.isLoading {
                             loadingView
                         } else {
@@ -50,8 +89,34 @@ struct ProfileView: View {
             }
         }
         .onAppear {
+            print("📱 ProfileView: onAppear called")
+            print("   - viewModel.isLoading: \(viewModel.isLoading)")
+            print("   - viewModel.errorMessage: \(viewModel.errorMessage ?? "nil")")
+            print("   - viewModel.profile: \(viewModel.profile != nil ? "exists" : "nil")")
+            print("   - viewModel.cachedProfile: \(viewModel.cachedProfile != nil ? "exists" : "nil")")
+            print("   - viewModel.isOfflineMode: \(viewModel.isOfflineMode)")
+
             viewModel.loadProfile()
         }
+        .overlay(
+            // Connection error notification
+            Group {
+                if let connectionError = viewModel.connectionError {
+                    VStack {
+                        AnimatedErrorNotification(
+                            message: connectionError,
+                            errorType: .network,
+                            onDismiss: {
+                                viewModel.connectionError = nil
+                            }
+                        )
+                        .padding(.top, 60)
+                        
+                        Spacer()
+                    }
+                }
+            }
+        )
         .alert("Error", isPresented: Binding<Bool>(
             get: { viewModel.errorMessage != nil },
             set: { _ in viewModel.clearError() }
@@ -78,7 +143,7 @@ struct ProfileView: View {
             // Profile Picture
             ZStack {
                 if let profilePicture = profile.profilePicture.url, !profilePicture.isEmpty {
-                    AsyncImage(url: URL(string: profilePicture)) { image in
+                    CachedAsyncImage(url: profilePicture) { image in
                         image
                             .resizable()
                             .aspectRatio(contentMode: .fill)
@@ -274,10 +339,20 @@ struct ProfileView: View {
                 .foregroundColor(Color("textDefaultColor"))
                 .multilineTextAlignment(.center)
             
-            Button("Retry") {
-                viewModel.loadProfile()
+            VStack(spacing: 12) {
+                Button("Retry") {
+                    viewModel.forceRefreshProfile()
+                }
+                .buttonStyle(.borderedProminent)
+                
+                if viewModel.isOfflineMode {
+                    Button("Download Profile Picture") {
+                        viewModel.forceDownloadProfilePicture()
+                    }
+                    .buttonStyle(.bordered)
+                    .foregroundColor(.blue)
+                }
             }
-            .buttonStyle(.borderedProminent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -306,6 +381,106 @@ struct ProfileView: View {
     }
     
     // MARK: - Helper Methods
+    
+    /// Create a ComprehensiveUserProfile from cached data for display
+    private func createProfileFromCache(_ cached: CachedUserProfile) -> ComprehensiveUserProfile {
+        print("📱 ProfileView: Creating profile from cache: \(cached.username)")
+        
+        return ComprehensiveUserProfile(
+            userId: cached.id,
+            basicInfo: BasicUserInfo(
+                username: cached.username,
+                email: nil,
+                firstName: cached.firstName,
+                lastName: cached.lastName,
+                fullName: cached.fullName,
+                dateOfBirth: nil,
+                age: nil,
+                bio: nil,
+                isPrivate: cached.isPrivate
+            ),
+            profilePicture: ProfilePicture(
+                url: cached.profilePictureURL,
+                filename: cached.profilePictureFilename,
+                isDefault: cached.isDefaultProfilePicture
+            ),
+            accountStatus: AccountStatus(
+                isActive: cached.isActive,
+                isStaff: false,
+                isSuperuser: false,
+                isOnline: false,
+                isAnonymized: false
+            ),
+            verificationStatus: VerificationStatus(
+                isEmailVerified: true,
+                emailVerificationCode: nil,
+                verificationCodeSentAt: nil,
+                canSendVerificationCode: false
+            ),
+            twoFactorAuth: TwoFactorAuth(
+                email2FAEnabled: false,
+                email2FACode: nil,
+                email2FASentAt: nil,
+                totpEnabled: false,
+                twoFATOTPSecret: nil
+            ),
+            timestamps: UserTimestamps(
+                dateJoined: cached.dateJoined,
+                lastLoginDate: nil,
+                lastLoginIP: nil,
+                ipAddress: nil
+            ),
+            permissions: UserPermissions(
+                userPermissions: [],
+                groups: [],
+                isStaff: false,
+                isSuperuser: false
+            ),
+            photoStatistics: PhotoStatistics(
+                totalPhotos: 0,
+                totalSizeBytes: 0,
+                totalSizeMB: 0.0,
+                rawPhotos: 0,
+                jpegPhotos: 0,
+                recentPhotos: 0
+            ),
+            collectionStatistics: CollectionStatistics(
+                totalCollections: 0,
+                privateCollections: 0,
+                publicCollections: 0,
+                collections: []
+            ),
+            trustedDevices: TrustedDevices(
+                count: 0,
+                devices: []
+            ),
+            securityInfo: SecurityInfo(
+                passwordChanged: nil,
+                failedLoginAttempts: 0,
+                accountLockedUntil: nil
+            ),
+            apiEndpoints: APIEndpoints(
+                profile: "",
+                profileFull: "",
+                updateProfile: "",
+                photos: "",
+                collections: "",
+                stats: ""
+            ),
+            webUrls: WebURLs(
+                profilePage: "",
+                photosPage: "",
+                collectionsPage: "",
+                settingsPage: ""
+            ),
+            gdprCompliance: GDPRCompliance(
+                isAnonymized: false,
+                dataRetentionPolicy: "",
+                rightToBeForgotten: "",
+                dataPortability: ""
+            )
+        )
+    }
     
     private func formatDate(_ dateString: String) -> String {
         let formatter = DateFormatter()

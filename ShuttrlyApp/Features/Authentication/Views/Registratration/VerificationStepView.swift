@@ -28,87 +28,91 @@ struct VerificationStepView: View {
     
     // MARK: - Body
     var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            VStack(spacing: 24) {
-                // Logo
-                Image("logoShuttrlyFit")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 200)
-                
-                // Title and subtitle
-                VStack(spacing: 8) {
-                    Text("Verify Your Email")
-                        .font(.system(size: 24, weight: .bold, design: .serif))
-                        .foregroundColor(Color("textDefaultColor"))
-                        .multilineTextAlignment(.center)
+        ZStack(alignment: .top) {
+            // Main content
+            VStack(spacing: 0) {
+                // Header
+                VStack(spacing: 24) {
+                    // Logo
+                    Image("logoShuttrlyFit")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 200)
                     
-                    Text("Enter the 6-digit code sent to \(email)")
-                        .font(.system(size: 16))
-                        .foregroundColor(Color("textDefaultColor").opacity(0.8))
-                        .multilineTextAlignment(.center)
+                    // Title and subtitle
+                    VStack(spacing: 8) {
+                        Text("Verify Your Email")
+                            .font(.system(size: 24, weight: .bold, design: .serif))
+                            .foregroundColor(Color("textDefaultColor"))
+                            .multilineTextAlignment(.center)
+                        
+                        Text("Enter the 6-digit code sent to \(email)")
+                            .font(.system(size: 16))
+                            .foregroundColor(Color("textDefaultColor").opacity(0.8))
+                            .multilineTextAlignment(.center)
+                    }
                 }
-            }
-            .padding(.horizontal, 32)
-            .padding(.bottom, 32)
-            .padding(.top, 60)
-            
-            // Code Input
-            VStack(spacing: 16) {
-                DigitField(numberOfFields: 6, code: $code)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 32)
+                .padding(.top, 60)
                 
-                // Validation Button
-                CustomButton.primary(
-                    title: isLoading ? "Verifying..." : "Verify Code",
-                    action: onSubmit,
-                    isEnabled: isCodeValid,
-                    isLoading: isLoading
-                )
-            }
-            .padding(.horizontal, 20)
-            
-            Spacer(minLength: 0) // Push content to fill available space
-            
-            // Resend Code Section
-            VStack(spacing: 16) {
-                if timeRemaining > 0 {
-                    Text("Resend code in \(timeRemaining) seconds")
-                        .font(.system(size: 14))
-                        .foregroundColor(Color("textDefaultColor").opacity(0.6))
-                } else {
-                    CustomButton.secondary(
-                        title: "Resend Code",
-                        action: {
-                            onResend()
-                            timeRemaining = 60
-                        }
+                // Code Input
+                VStack(spacing: 16) {
+                    DigitField(numberOfFields: 6, code: $code)
+                    
+                    // Validation Button
+                    CustomButton.primary(
+                        title: isLoading ? "Verifying..." : "Verify Code",
+                        action: onSubmit,
+                        isEnabled: isCodeValid,
+                        isLoading: isLoading
                     )
                 }
-            }
-            .padding(.horizontal, 32)
-            
-            // Error Message
-            if let errorMessage = errorMessage {
-                Text(errorMessage)
-                    .font(.system(size: 14))
-                    .foregroundColor(.red)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-                    .padding(.top, 16)
-            }
-            
-            Spacer(minLength: 0) // Bottom spacing
-        }
-        .appBackground()
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(false)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button("Back") {
-                    onBack()
+                .padding(.horizontal, 20)
+                
+                Spacer(minLength: 0) // Push content to fill available space
+                
+                // Resend Code Section
+                VStack(spacing: 16) {
+                    if timeRemaining > 0 {
+                        Text("Resend code in \(timeRemaining) seconds")
+                            .font(.system(size: 14))
+                            .foregroundColor(Color("textDefaultColor").opacity(0.6))
+                    } else {
+                        CustomButton.secondary(
+                            title: "Resend Code",
+                            action: {
+                                onResend()
+                                timeRemaining = 60
+                            }
+                        )
+                    }
                 }
-                .foregroundColor(Color("primaryDefaultColor"))
+                .padding(.horizontal, 32)
+                
+                Spacer(minLength: 0) // Bottom spacing
+            }
+            .appBackground()
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(false)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Back") {
+                        onBack()
+                    }
+                    .foregroundColor(Color("primaryDefaultColor"))
+                }
+            }
+            
+            // Error notification at the top (positioned absolutely)
+            if let errorMessage = errorMessage {
+                AnimatedErrorNotification(
+                    message: errorMessage,
+                    errorType: .registration,
+                    onDismiss: { /* Clear error */ }
+                )
+                .padding(.horizontal, 24)
+                .padding(.top, 20) // Same positioning as CredentialsStepView
             }
         }
         .onReceive(timer) { _ in
