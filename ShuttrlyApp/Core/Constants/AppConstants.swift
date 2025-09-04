@@ -36,6 +36,18 @@ struct AppConstants {
             static let updateProfile = "/user/update/"
             static let uploadProfilePicture = "/user/profile/picture/"
             static let deleteTrustedDevice = "/user/devices/delete/"
+            
+            // Gallery
+            static let photosList = "/photos/photos/"
+            static let photosListAll = "/photos/photos/all/"
+            static let photoDetail = "/photos/photos/"
+            static let photoDetailFull = "/photos/photos/"
+            static let photoUpload = "/photos/photos/upload/"
+            static let photoDelete = "/photos/photos/"
+            static let gallery = "/photos/gallery/"
+            static let photoSearch = "/photos/photos/search/"
+            static let photoStats = "/photos/stats/"
+            static let tagsList = "/photos/photos/tags/"
         }
     }
             

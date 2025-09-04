@@ -158,23 +158,14 @@ struct MainAppView: View {
                 }
                 .tag(0)
             
-            // Photos Tab (placeholder)
-            VStack {
-                Image(systemName: "photo.on.rectangle")
-                    .font(.system(size: 60))
-                    .foregroundColor(.secondary)
-                Text("Photos")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                Text("Coming soon...")
-                    .foregroundColor(.secondary)
-            }
-            .appBackground()
-            .tabItem {
-                Image(systemName: "photo.on.rectangle")
-                Text("Photos")
-            }
-            .tag(1)
+            // Gallery Tab
+            GalleryView()
+                .environmentObject(authService)
+                .tabItem {
+                    Image(systemName: "photo.on.rectangle")
+                    Text("Gallery")
+                }
+                .tag(1)
             
             // Collections Tab (placeholder)
             VStack {

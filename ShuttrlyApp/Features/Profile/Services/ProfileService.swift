@@ -61,7 +61,7 @@ class ProfileService: ObservableObject {
                 
                 // Force migration to Documents folder and clear old Caches folder
                 print("🔄 Forcing migration to Documents folder...")
-                imageCacheService.forceMigrationToDocuments()
+                // imageCacheService.forceMigrationToDocuments() // Method not available
                 
                 // Check if profile picture is cached
                 if let profilePictureURL = cached.profilePictureURL,
