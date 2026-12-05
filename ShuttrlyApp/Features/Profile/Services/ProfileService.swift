@@ -261,6 +261,15 @@ class ProfileService: ObservableObject {
     private func handleProfileReceived(_ profile: ComprehensiveUserProfile) {
         currentProfile = profile
         
+        // Debug banner picture
+        if let bannerPicture = profile.bannerPicture {
+            print("📱 ProfileService: Banner picture found")
+            print("   - URL: \(bannerPicture.url ?? "nil")")
+            print("   - Filename: \(bannerPicture.filename ?? "nil")")
+        } else {
+            print("📱 ProfileService: No banner picture in profile")
+        }
+        
         // Cache the profile for offline access
         userCacheService.cacheProfile(profile)
         
@@ -270,6 +279,11 @@ class ProfileService: ObservableObject {
         
         // Cache profile picture if available
         cacheProfilePicture(from: profile)
+        
+        // Cache banner picture if available
+        if let bannerUrl = profile.bannerPicture?.url, !bannerUrl.isEmpty {
+            cacheBannerPicture(from: profile)
+        }
         
         // Restart session refresh timer when connectivity is restored
         restartSessionRefreshTimer()
@@ -460,6 +474,7 @@ class ProfileService: ObservableObject {
                 filename: cachedProfile.profilePictureFilename,
                 isDefault: cachedProfile.isDefaultProfilePicture
             ),
+            bannerPicture: nil,
             accountStatus: AccountStatus(
                 isActive: cachedProfile.isActive,
                 isStaff: false,
@@ -534,7 +549,8 @@ class ProfileService: ObservableObject {
                 dataRetentionPolicy: "",
                 rightToBeForgotten: "",
                 dataPortability: ""
-            )
+            ),
+            socialStatistics: nil
         )
         
         // Cache the profile picture
@@ -617,6 +633,50 @@ class ProfileService: ObservableObject {
             
             print("✅ Profile picture cached successfully")
             print("💾 Image stored in persistent storage (Documents folder)")
+        }.resume()
+    }
+    
+    /// Cache banner picture for offline access
+    private func cacheBannerPicture(from profile: ComprehensiveUserProfile) {
+        guard let bannerURL = profile.bannerPicture?.url,
+              !bannerURL.isEmpty else {
+            print("📱 No banner picture to cache")
+            return
+        }
+        
+        print("📱 Attempting to cache banner picture from: \(bannerURL)")
+        
+        // Check if image is already cached
+        if imageCacheService.isImageCached(forKey: bannerURL) {
+            print("📱 Banner image already cached, skipping download")
+            return
+        }
+        
+        print("📱 Banner image not cached, starting download...")
+        
+        // Download and cache the image
+        URLSession.shared.dataTask(with: URL(string: bannerURL)!) { [weak self] data, response, error in
+            if let error = error {
+                print("❌ Banner download error: \(error.localizedDescription)")
+                return
+            }
+            
+            guard let data = data else {
+                print("❌ No banner data received")
+                return
+            }
+            
+            print("📱 Received \(data.count) bytes of banner image data")
+            
+            guard let image = UIImage(data: data) else {
+                print("❌ Failed to create banner image from data")
+                return
+            }
+            
+            // Cache the image
+            self?.imageCacheService.cacheImage(image, forKey: bannerURL)
+            
+            print("✅ Banner picture cached successfully")
         }.resume()
     }
     

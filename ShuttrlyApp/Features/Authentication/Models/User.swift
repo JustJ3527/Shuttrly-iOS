@@ -104,6 +104,7 @@ struct ComprehensiveUserProfile: Codable {
     let userId: Int
     let basicInfo: BasicUserInfo
     let profilePicture: ProfilePicture
+    let bannerPicture: BannerPicture?
     let accountStatus: AccountStatus
     let verificationStatus: VerificationStatus
     let twoFactorAuth: TwoFactorAuth
@@ -116,11 +117,13 @@ struct ComprehensiveUserProfile: Codable {
     let apiEndpoints: APIEndpoints
     let webUrls: WebURLs
     let gdprCompliance: GDPRCompliance
+    let socialStatistics: SocialStatistics?
     
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
         case basicInfo = "basic_info"
         case profilePicture = "profile_picture"
+        case bannerPicture = "banner_picture"
         case accountStatus = "account_status"
         case verificationStatus = "verification_status"
         case twoFactorAuth = "two_factor_auth"
@@ -133,6 +136,7 @@ struct ComprehensiveUserProfile: Codable {
         case apiEndpoints = "api_endpoints"
         case webUrls = "web_urls"
         case gdprCompliance = "gdpr_compliance"
+        case socialStatistics = "social_statistics"
     }
 }
 
@@ -392,6 +396,29 @@ struct ProfilePicture: Codable {
     }
 }
 
+// Model for READING banner picture (from API response)
+struct BannerPicture: Codable {
+    let url: String?
+    let filename: String?
+    
+    enum CodingKeys: String, CodingKey {
+        case url, filename
+    }
+}
+
+// Model for social statistics (followers, following, posts)
+struct SocialStatistics: Codable {
+    let followersCount: Int
+    let followingCount: Int
+    let postsCount: Int
+    
+    enum CodingKeys: String, CodingKey {
+        case followersCount = "followers_count"
+        case followingCount = "following_count"
+        case postsCount = "posts_count"
+    }
+}
+
 // Model for UPDATING profile (sent to API)
 struct ProfileUpdateRequest: Codable {
     let firstName: String?
@@ -485,7 +512,7 @@ struct GDPRCompliance: Codable {
     }
 }
 
-struct Collection: Codable {
+struct Collection: Codable, Identifiable {
     let id: Int
     let name: String
     let description: String

@@ -17,6 +17,7 @@ class ProfileViewModel: ObservableObject {
     
     // Profile service
     private let profileService: ProfileService
+    private let postService: PostService
     
     // Published properties for SwiftUI binding
     @Published var profile: ComprehensiveUserProfile?
@@ -32,6 +33,11 @@ class ProfileViewModel: ObservableObject {
     @Published var isOfflineMode: Bool = false
     @Published var cachedProfile: CachedUserProfile?
     @Published var connectionError: String? = nil
+    
+    // Posts and social data
+    @Published var posts: [Post] = []
+    @Published var isLoadingPosts: Bool = false
+    @Published var selectedTab: ProfileTab = .posts
     
     // Form data for editing
     @Published var editFirstName: String = ""
@@ -71,8 +77,9 @@ class ProfileViewModel: ObservableObject {
     
     // MARK: - Initialization
     
-    init(profileService: ProfileService = ProfileService()) {
+    init(profileService: ProfileService = ProfileService(), postService: PostService = PostService()) {
         self.profileService = profileService
+        self.postService = postService
         
         // Détecter automatiquement le mode preview
         if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
@@ -116,11 +123,38 @@ class ProfileViewModel: ObservableObject {
             // Call fetchProfile to trigger background refresh even when cache is available
             // This ensures the profile is updated in the background
             profileService.fetchProfile()
+            
+            // Load posts for cached user
+            loadPosts(username: cached.username)
             return
         }
         
         // Only call fetchProfile if no cache is available
         profileService.fetchProfile()
+    }
+    
+    /// Load posts for the current user
+    func loadPosts(username: String? = nil) {
+        let targetUsername = username ?? profile?.basicInfo.username ?? ""
+        guard !targetUsername.isEmpty else { return }
+        
+        isLoadingPosts = true
+        
+        postService.fetchUserPosts(username: targetUsername)
+            .receive(on: DispatchQueue.main)
+            .sink(
+                receiveCompletion: { [weak self] (completion: Subscribers.Completion<NetworkError>) in
+                    self?.isLoadingPosts = false
+                    if case .failure(let error) = completion {
+                        print("❌ Failed to load posts: \(error.localizedDescription)")
+                    }
+                },
+                receiveValue: { [weak self] (response: PostListResponse) in
+                    self?.posts = response.results
+                    print("✅ Loaded \(response.results.count) posts")
+                }
+            )
+            .store(in: &cancellables)
     }
     
     /// Load profile from cache only (for offline access)
@@ -263,7 +297,13 @@ class ProfileViewModel: ObservableObject {
     private func setupBindings() {
         // Bind profile service properties
         profileService.$currentProfile
-            .assign(to: \.profile, on: self)
+            .sink { [weak self] profile in
+                self?.profile = profile
+                // Load posts when profile is loaded
+                if let username = profile?.basicInfo.username {
+                    self?.loadPosts(username: username)
+                }
+            }
             .store(in: &cancellables)
         
         profileService.$isLoading
@@ -369,6 +409,10 @@ class ProfileViewModel: ObservableObject {
                 url: "https://images.unsplash.com/photo-1483909796554-bb0051ab60ad?fm=jpg&q=60&w=3000&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8cHJvZmlsJTIwZmlsbGV8ZW58MHx8MHx8fDA%3D",
                 filename: "profile.jpg",
                 isDefault: false
+            ),
+            bannerPicture: BannerPicture(
+                url: nil,
+                filename: nil
             ),
             accountStatus: AccountStatus(
                 isActive: true,
@@ -476,6 +520,11 @@ class ProfileViewModel: ObservableObject {
                 dataRetentionPolicy: "7 years",
                 rightToBeForgotten: "https://shuttrly.com/gdpr/forgotten",
                 dataPortability: "https://shuttrly.com/gdpr/portability"
+            ),
+            socialStatistics: SocialStatistics(
+                followersCount: 2,
+                followingCount: 1,
+                postsCount: 4
             )
         )
     }
@@ -492,6 +541,13 @@ extension DateFormatter {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         return formatter
     }()
+}
+
+// MARK: - Profile Tab Enum
+
+enum ProfileTab: String, CaseIterable {
+    case posts = "POSTS"
+    case collections = "COLLECTIONS"
 }
 
 // MARK: - Notification Names

@@ -43,12 +43,6 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
             if let cachedImage = cachedImage {
                 // Show cached image
                 content(Image(uiImage: cachedImage))
-                    .onAppear {
-                        print("📱 CachedAsyncImage: Showing cached image")
-                    }
-            } else if isLoading {
-                // Show loading placeholder
-                placeholder()
             } else {
                 // Try to load from network with caching
                 AsyncImage(url: URL(string: url ?? "")) { phase in
@@ -61,19 +55,15 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
                     case .success(let image):
                         // Show the loaded image and cache it
                         content(image)
-                            .onAppear {
-                                // Convert SwiftUI Image to UIImage for caching
-                                if let uiImage = image.asUIImage() {
-                                    imageCacheService.cacheImage(uiImage, forKey: url ?? "")
-                                    print("📱 CachedAsyncImage: Image cached for URL: \(url ?? "")")
-                                }
-                                isLoading = false
+                            .task {
+                                // Download and cache the image properly when image loads
+                                await downloadAndCacheImage(from: url)
                             }
-                    case .failure(_):
+                    case .failure(let error):
                         placeholder()
                             .onAppear {
                                 isLoading = false
-                                print("❌ CachedAsyncImage: Failed to load image from URL: \(url ?? "nil")")
+                                print("❌ CachedAsyncImage: Failed to load image from URL: \(url ?? "nil"), error: \(error.localizedDescription)")
                             }
                     @unknown default:
                         placeholder()
@@ -81,25 +71,54 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
                 }
             }
         }
-        .onAppear {
-            // Try to load from cache first
-            loadFromCache()
+        .task {
+            // Try to load from cache first when view appears
+            await loadFromCache()
         }
     }
     
     // MARK: - Private Methods
     
-    private func loadFromCache() {
+    private func loadFromCache() async {
         guard let url = url, !url.isEmpty else {
-            print("📱 CachedAsyncImage: No URL provided")
             return
         }
         
-        if let image = imageCacheService.getCachedImage(forKey: url) {
-            cachedImage = image
-            print("📱 CachedAsyncImage: Image loaded from cache for URL: \(url)")
-        } else {
-            print("📱 CachedAsyncImage: No cached image found for URL: \(url)")
+        // Load from cache on background thread
+        let imageCacheService = self.imageCacheService
+        let image = await Task.detached(priority: .userInitiated) {
+            return imageCacheService.getCachedImage(forKey: url)
+        }.value
+        
+        if let image = image {
+            await MainActor.run {
+                self.cachedImage = image
+            }
+        }
+    }
+    
+    private func downloadAndCacheImage(from urlString: String?) async {
+        guard let urlString = urlString, !urlString.isEmpty,
+              let url = URL(string: urlString) else {
+            return
+        }
+        
+        // Download image
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            
+            guard let image = UIImage(data: data) else {
+                print("❌ CachedAsyncImage: Failed to create image from data")
+                return
+            }
+            
+            // Cache the image
+            await MainActor.run {
+                self.imageCacheService.cacheImage(image, forKey: urlString)
+                self.cachedImage = image
+            }
+        } catch {
+            print("❌ CachedAsyncImage: Download error: \(error.localizedDescription)")
         }
     }
 }

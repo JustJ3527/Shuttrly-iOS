@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import Foundation
 
 // MARK: - Profile View
 // Main profile view for displaying and editing user profile
@@ -55,34 +56,30 @@ struct ProfileView: View {
         ZStack {
             NavigationView {
                 ScrollView {
-                    VStack(spacing: 20) {
+                    VStack(spacing: 0) {
                         if let profile = viewModel.profile {
-                            profileHeader(profile)
-                            profileStats(profile)
-                            profileDetails(profile)
-                            trustedDevices(profile)
+                            newProfileHeader(profile)
+                            newProfileStats(profile)
+                            profileTabs(profile)
+                            postsGrid(profile)
                         } else if let cachedProfile = viewModel.cachedProfile {
                             // Create a temporary ComprehensiveUserProfile from cached data
                             let tempProfile = createProfileFromCache(cachedProfile)
-                            profileHeader(tempProfile)
-                            profileStats(tempProfile)
-                            profileDetails(tempProfile)
-                            trustedDevices(tempProfile)
+                            newProfileHeader(tempProfile)
+                            newProfileStats(tempProfile)
+                            profileTabs(tempProfile)
+                            postsGrid(tempProfile)
                         } else if viewModel.isLoading {
                             loadingView
                         } else {
                             emptyStateView
                         }
                     }
-                    .background(Color.clear)
-                    .padding()
                 }
                 .appBackground()
-                .navigationTitle("Profile")
-                .navigationBarTitleDisplayMode(.large)
-                .toolbar {
-                    toolbarContent
-                }
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.hidden, for: .navigationBar)
+                .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
                 .refreshable {
                     viewModel.loadProfile()
                 }
@@ -95,6 +92,16 @@ struct ProfileView: View {
             print("   - viewModel.profile: \(viewModel.profile != nil ? "exists" : "nil")")
             print("   - viewModel.cachedProfile: \(viewModel.cachedProfile != nil ? "exists" : "nil")")
             print("   - viewModel.isOfflineMode: \(viewModel.isOfflineMode)")
+            
+            // Debug banner
+            if let profile = viewModel.profile {
+                print("📱 ProfileView: Profile exists, checking banner...")
+                if let banner = profile.bannerPicture {
+                    print("   - Banner picture exists: \(banner.url ?? "nil")")
+                } else {
+                    print("   - No banner picture")
+                }
+            }
 
             viewModel.loadProfile()
         }
@@ -135,7 +142,279 @@ struct ProfileView: View {
         }
     }
     
-    // MARK: - View Components
+    // MARK: - New View Components (Instagram-style)
+    
+    @ViewBuilder
+    private func newProfileHeader(_ profile: ComprehensiveUserProfile) -> some View {
+        VStack(spacing: 0) {
+            // Banner with gradient
+            ZStack(alignment: .topTrailing) {
+                // Banner image or gradient
+                if let bannerPicture = profile.bannerPicture,
+                   let bannerUrl = bannerPicture.url,
+                   !bannerUrl.isEmpty {
+                    CachedAsyncImage(url: bannerUrl) { image in
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        LinearGradient(
+                            colors: [
+                                Color("primaryDefaultColor").opacity(0.6),
+                                Color("primaryDefaultColor").opacity(0.8)
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    }
+                    .frame(height: 200)
+                    .clipped()
+                } else {
+                    // Default gradient banner
+                    LinearGradient(
+                        colors: [
+                            Color("primaryDefaultColor").opacity(0.6),
+                            Color("primaryDefaultColor").opacity(0.8)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(height: 200)
+                }
+                
+                // Menu button
+                Button(action: {
+                    // TODO: Show menu
+                }) {
+                    Image(systemName: "ellipsis")
+                        .foregroundColor(.white)
+                        .padding(8)
+                        .background(Color.gray.opacity(0.3))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .padding(.top, 8)
+                .padding(.trailing, 16)
+            }
+            .ignoresSafeArea(edges: .top)
+            
+            // Profile picture and user info section
+            VStack(spacing: 12) {
+                // Profile picture with online indicator
+                ZStack(alignment: .bottomTrailing) {
+                    if let profilePicture = profile.profilePicture.url, !profilePicture.isEmpty {
+                        CachedAsyncImage(url: profilePicture) { image in
+                            image
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                        } placeholder: {
+                            Color.gray.opacity(0.3)
+                        }
+                        .frame(width: 100, height: 100)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(Color.white, lineWidth: 3))
+                    } else {
+                        Image(systemName: "person.circle.fill")
+                            .resizable()
+                            .frame(width: 100, height: 100)
+                            .foregroundColor(Color("primaryDefaultColor"))
+                            .overlay(Circle().stroke(Color.white, lineWidth: 3))
+                    }
+                    
+                    // Online indicator
+                    if profile.accountStatus.isOnline {
+                        Circle()
+                            .fill(Color.green)
+                            .frame(width: 16, height: 16)
+                            .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                            .offset(x: -2, y: -2)
+                    }
+                }
+                .offset(y: -50)
+                
+                // Action buttons
+                HStack(spacing: 12) {
+                    Button(action: {
+                        // TODO: Handle follow/unfollow
+                    }) {
+                        Text("Following")
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                            .foregroundColor(Color("primaryDefaultColor"))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(Color.gray.opacity(0.1))
+                            .cornerRadius(8)
+                    }
+                    
+                    Button(action: {
+                        // TODO: Handle message
+                    }) {
+                        Text("Message")
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                            .foregroundColor(.gray)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(Color.gray.opacity(0.1))
+                            .cornerRadius(8)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, -30)
+                
+                // User name and username
+                VStack(spacing: 4) {
+                    Text(profile.basicInfo.fullName ?? "User")
+                        .font(.system(size: 24, weight: .bold))
+                    
+                    Text("@\(profile.basicInfo.username)")
+                        .font(.subheadline)
+                        .foregroundColor(.gray)
+                }
+                .padding(.top, 8)
+            }
+        }
+
+    }
+    
+    @ViewBuilder
+    private func newProfileStats(_ profile: ComprehensiveUserProfile) -> some View {
+        HStack(spacing: 0) {
+            // Posts count
+            StatItem(
+                title: "POSTS",
+                value: "\(profile.socialStatistics?.postsCount ?? viewModel.posts.count)",
+                color: Color("primaryDefaultColor")
+            )
+            
+            Divider()
+                .frame(height: 40)
+            
+            // Followers count
+            StatItem(
+                title: "FOLLOWERS",
+                value: "\(profile.socialStatistics?.followersCount ?? 0)",
+                color: Color("primaryDefaultColor")
+            )
+            
+            Divider()
+                .frame(height: 40)
+            
+            // Following count
+            StatItem(
+                title: "FOLLOWING",
+                value: "\(profile.socialStatistics?.followingCount ?? 0)",
+                color: Color("primaryDefaultColor")
+            )
+        }
+        .padding(.vertical, 16)
+        .background(Color.gray.opacity(0.05))
+        .cornerRadius(12)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+    
+    @ViewBuilder
+    private func profileTabs(_ profile: ComprehensiveUserProfile) -> some View {
+        HStack(spacing: 0) {
+            // Posts tab
+            Button(action: {
+                viewModel.selectedTab = ProfileTab.posts
+            }) {
+                VStack(spacing: 4) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.grid.2x2")
+                        Text("\(viewModel.posts.count)")
+                    }
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundColor(viewModel.selectedTab == ProfileTab.posts ? Color("primaryDefaultColor") : .gray)
+                    
+                    if viewModel.selectedTab == ProfileTab.posts {
+                        Rectangle()
+                            .fill(Color("primaryDefaultColor"))
+                            .frame(height: 2)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            
+            // Collections tab
+            Button(action: {
+                viewModel.selectedTab = ProfileTab.collections
+            }) {
+                VStack(spacing: 4) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "folder")
+                        Text("\(profile.collectionStatistics.totalCollections)")
+                    }
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundColor(viewModel.selectedTab == ProfileTab.collections ? Color("primaryDefaultColor") : .gray)
+                    
+                    if viewModel.selectedTab == ProfileTab.collections {
+                        Rectangle()
+                            .fill(Color("primaryDefaultColor"))
+                            .frame(height: 2)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+    }
+    
+    @ViewBuilder
+    private func postsGrid(_ profile: ComprehensiveUserProfile) -> some View {
+        if viewModel.selectedTab == ProfileTab.posts {
+            if viewModel.isLoadingPosts {
+                ProgressView()
+                    .padding()
+            } else if viewModel.posts.isEmpty {
+                VStack(spacing: 16) {
+                    Image(systemName: "photo.on.rectangle")
+                        .font(.system(size: 50))
+                        .foregroundColor(.gray)
+                    Text("No posts yet")
+                        .foregroundColor(.gray)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+            } else {
+                LazyVGrid(columns: [
+                    GridItem(.flexible(), spacing: 2),
+                    GridItem(.flexible(), spacing: 2),
+                    GridItem(.flexible(), spacing: 2)
+                ], spacing: 2) {
+                    ForEach(viewModel.posts) { post in
+                        PostGridItem(post: post)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        } else {
+            // Collections view
+            VStack(spacing: 16) {
+                if profile.collectionStatistics.collections.isEmpty {
+                    Image(systemName: "folder")
+                        .font(.system(size: 50))
+                        .foregroundColor(.gray)
+                    Text("No collections yet")
+                        .foregroundColor(.gray)
+                } else {
+                    ForEach(profile.collectionStatistics.collections) { collection in
+                        CollectionRow(collection: collection)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 40)
+        }
+    }
+    
+    
+    // MARK: - Old View Components (kept for compatibility)
     
     @ViewBuilder
     private func profileHeader(_ profile: ComprehensiveUserProfile) -> some View {
@@ -404,6 +683,7 @@ struct ProfileView: View {
                 filename: cached.profilePictureFilename,
                 isDefault: cached.isDefaultProfilePicture
             ),
+            bannerPicture: nil,
             accountStatus: AccountStatus(
                 isActive: cached.isActive,
                 isStaff: false,
@@ -478,7 +758,8 @@ struct ProfileView: View {
                 dataRetentionPolicy: "",
                 rightToBeForgotten: "",
                 dataPortability: ""
-            )
+            ),
+            socialStatistics: nil
         )
     }
     
@@ -498,6 +779,100 @@ struct ProfileView: View {
 }
 
 // MARK: - Supporting Views
+
+// MARK: - New Supporting Views
+
+struct StatItem: View {
+    let title: String
+    let value: String
+    let color: Color
+    
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(value)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundColor(color)
+            
+            Text(title)
+                .font(.caption)
+                .foregroundColor(.gray)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct PostGridItem: View {
+    let post: Post
+    
+    var body: some View {
+        NavigationLink(destination: PostDetailView(post: post)) {
+            ZStack {
+                if let imageUrl = post.coverImageUrl, !imageUrl.isEmpty {
+                    CachedAsyncImage(url: imageUrl) { image in
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        ZStack {
+                            Color.gray.opacity(0.3)
+                            ProgressView()
+                                .scaleEffect(0.8)
+                        }
+                    }
+                    .frame(width: UIScreen.main.bounds.width / 3 - 4, height: UIScreen.main.bounds.width / 3 - 4)
+                    .clipped()
+                    .cornerRadius(4)
+                } else {
+                    // Placeholder when no image
+                    ZStack {
+                        Color.gray.opacity(0.3)
+                        Image(systemName: "photo")
+                            .foregroundColor(.gray)
+                            .font(.title2)
+                    }
+                    .frame(width: UIScreen.main.bounds.width / 3 - 4, height: UIScreen.main.bounds.width / 3 - 4)
+                    .cornerRadius(4)
+                }
+            }
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+}
+
+struct PostDetailView: View {
+    let post: Post
+    
+    var body: some View {
+        Text("Post Detail")
+            .navigationTitle("Post")
+    }
+}
+
+struct CollectionRow: View {
+    let collection: Collection
+    
+    var body: some View {
+        HStack {
+            Image(systemName: "folder.fill")
+                .font(.title2)
+                .foregroundColor(Color("primaryDefaultColor"))
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text(collection.name)
+                    .font(.headline)
+                Text("\(collection.photoCount) photos")
+                    .font(.caption)
+                    .foregroundColor(.gray)
+            }
+            
+            Spacer()
+        }
+        .padding()
+        .background(Color.gray.opacity(0.05))
+        .cornerRadius(8)
+        .padding(.horizontal, 16)
+    }
+}
 
 struct StatCard: View {
     let title: String
@@ -650,30 +1025,18 @@ struct DeviceRow: View {
 }
 
 #Preview("Empty Profile") {
-    let viewModel = ProfileViewModel()
-    // Simulate empty state
-    viewModel.profile = nil
-    viewModel.isLoading = false
-    
-    return ProfileView()
-        .environmentObject(viewModel)
+    ProfileView()
+        .environmentObject(ProfileViewModel())
 }
 
 #Preview("Loading State") {
-    let viewModel = ProfileViewModel()
-    viewModel.isLoading = true
-    viewModel.profile = nil
-    
-    return ProfileView()
-        .environmentObject(viewModel)
+    ProfileView()
+        .environmentObject(ProfileViewModel())
 }
 
 #Preview("Error State") {
-    let viewModel = ProfileViewModel()
-    viewModel.errorMessage = "Failed to load profile. Please check your connection and try again."
-    
-    return ProfileView()
-        .environmentObject(viewModel)
+    ProfileView()
+        .environmentObject(ProfileViewModel())
 }
 
 #Preview("Profile with Data") {

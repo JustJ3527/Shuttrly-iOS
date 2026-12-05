@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		6605D0572E6A179B005EEDF0 /* LiquidGlassModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6605D0562E6A179B005EEDF0 /* LiquidGlassModifier.swift */; };
+		661931152ED34E1700F55AD4 /* Post.swift in Sources */ = {isa = PBXBuildFile; fileRef = 661931142ED34E1700F55AD4 /* Post.swift */; };
+		661931172ED34E4F00F55AD4 /* PostService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 661931162ED34E4F00F55AD4 /* PostService.swift */; };
 		66260D612E60C9C200DECDDC /* Localizable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 663FF3A82E5FB6FD00B5E85F /* Localizable.swift */; };
 		66260D622E60C9DC00DECDDC /* ErrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 663FF3A22E5FB6BA00B5E85F /* ErrorView.swift */; };
 		66260D632E60C9DF00DECDDC /* LoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 663FF3A12E5FB6A500B5E85F /* LoadingView.swift */; };
@@ -88,6 +90,8 @@
 
 /* Begin PBXFileReference section */
 		6605D0562E6A179B005EEDF0 /* LiquidGlassModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassModifier.swift; sourceTree = "<group>"; };
+		661931142ED34E1700F55AD4 /* Post.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Post.swift; sourceTree = "<group>"; };
+		661931162ED34E4F00F55AD4 /* PostService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostService.swift; sourceTree = "<group>"; };
 		663790D72E620D26004ACE9E /* TwoFAValidationButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwoFAValidationButton.swift; sourceTree = "<group>"; };
 		663790D92E621034004ACE9E /* LoginHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginHeaderView.swift; sourceTree = "<group>"; };
 		663790ED2E6224E5004ACE9E /* EmailStepView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailStepView.swift; sourceTree = "<group>"; };
@@ -429,6 +433,7 @@
 			isa = PBXGroup;
 			children = (
 				66B3DB462E63349A00645494 /* CachedUserProfile.swift */,
+				661931142ED34E1700F55AD4 /* Post.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -438,6 +443,7 @@
 			children = (
 				66B3DB592E6341CC00645494 /* ImageCacheService.swift */,
 				66B3DB482E6334D700645494 /* UserCacheService.swift */,
+				661931162ED34E4F00F55AD4 /* PostService.swift */,
 				663FF3C62E609EF000B5E85F /* ProfileService.swift */,
 			);
 			path = Services;
@@ -688,6 +694,7 @@
 				66B3DB4E2E633A1A00645494 /* OfflineModeTest.swift in Sources */,
 				66859AB12E61C65100521FB7 /* LoginCompleteStepView.swift in Sources */,
 				664ADA5F2E69F00900DE7410 /* StatsView.swift in Sources */,
+				661931172ED34E4F00F55AD4 /* PostService.swift in Sources */,
 				664ADA602E69F00900DE7410 /* PhotoDetailView.swift in Sources */,
 				664ADA612E69F00900DE7410 /* FilterView.swift in Sources */,
 				664ADA622E69F00900DE7410 /* GalleryView.swift in Sources */,
@@ -698,6 +705,7 @@
 				663FF3AE2E6077D800B5E85F /* NetworkManager.swift in Sources */,
 				663FF3CB2E609F2900B5E85F /* ProfileView.swift in Sources */,
 				66859AB62E61D04100521FB7 /* DigitField.swift in Sources */,
+				661931152ED34E1700F55AD4 /* Post.swift in Sources */,
 				66AE61592E61091700C6BCDB /* TwoFAModels.swift in Sources */,
 				66AE60C22E60CAB100C6BCDB /* customBackground.swift in Sources */,
 				66B3DB5A2E6341CC00645494 /* ImageCacheService.swift in Sources */,

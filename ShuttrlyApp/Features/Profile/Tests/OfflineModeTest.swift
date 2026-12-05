@@ -138,6 +138,7 @@ class OfflineModeTest {
                 filename: "offline.jpg",
                 isDefault: false
             ),
+            bannerPicture: nil,
             accountStatus: AccountStatus(
                 isActive: true,
                 isStaff: false,
@@ -212,7 +213,8 @@ class OfflineModeTest {
                 dataRetentionPolicy: "7 years",
                 rightToBeForgotten: "https://test.com/gdpr/forgotten",
                 dataPortability: "https://test.com/gdpr/portability"
-            )
+            ),
+            socialStatistics: nil
         )
     }
 }
